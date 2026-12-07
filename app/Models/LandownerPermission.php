@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
+/**
+ * @phpstan-type AgreementTerms array{property: string, areas: string, starts_on: string, ends_on: string, hours: ?string, activity: string, conditions: ?string, finds: string, standard_terms: string}
+ * @phpstan-type AgreementSignature array{name: string, signed_at: string}
+ *
+ * @property array{terms: AgreementTerms, detectorist: AgreementSignature, landowner: AgreementSignature|null}|null $agreement
+ */
 class LandownerPermission extends Model
 {
     protected $guarded = ['id', 'status', 'access_token_hash', 'responded_at', 'withdrawn_at'];
@@ -16,6 +22,8 @@ class LandownerPermission extends Model
             'starts_on' => 'date', 'ends_on' => 'date', 'responded_at' => 'datetime',
             'withdrawn_at' => 'datetime', 'last_reminded_at' => 'datetime',
             'response_link_expires_at' => 'datetime',
+            'agreement' => 'array',
+            'agreement_version' => 'integer',
         ];
     }
 
@@ -41,10 +49,30 @@ class LandownerPermission extends Model
         if ($this->withdrawn_at) {
             return 'withdrawn';
         }
-        if ($this->status === 'approved' && $this->isRequestDateExpired()) {
+        $unanswered = $this->share_code !== null && in_array($this->status, ['pending', 'changes_requested'], true);
+        if (($this->status === 'approved' && $this->isRequestDateExpired())
+            || ($unanswered && ($this->isResponseLinkExpired() || $this->isRequestDateExpired()))) {
             return 'expired';
         }
 
         return $this->status;
+    }
+
+    public function isAwaitingResponse(): bool
+    {
+        return $this->effectiveStatus() === 'pending';
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->effectiveStatus()) {
+            'pending' => $this->requested_contact_email ? __('Confirm landowner contact') : __('Awaiting response'),
+            'changes_requested' => __('Changes requested'),
+            'approved' => __('Granted'),
+            'declined' => __('Declined'),
+            'expired' => __('Expired'),
+            'withdrawn' => __('Withdrawn'),
+            default => ucfirst($this->status),
+        };
     }
 }

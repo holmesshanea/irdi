@@ -346,7 +346,7 @@
                     <div class="mt-3 h-1 w-full bg-irdi-gold"></div>
 
                     <p class="mt-5 leading-7 text-zinc-600">
-                        {{ __('Members may identify themselves as IRDI Members and use approved IRDI member logos on websites, social media, printed materials, and other communications in accordance with IRDI brand guidelines.') }}
+                        {{ __('Members may identify themselves as IRDI members on websites, social media, and printed materials.') }}
                     </p>
 
                 </flux:card>

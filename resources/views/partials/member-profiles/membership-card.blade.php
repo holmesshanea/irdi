@@ -1,16 +1,7 @@
 <div class="mx-auto max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
     <div class="border-t-4 border-irdi-gold">
 
-        <div class="grid grid-cols-[76px_minmax(0,1fr)_124px] items-center gap-4 p-5">
-
-            <div>
-                <img
-                    src="{{ asset('irdi-logo.png') }}"
-                    alt=""
-                    aria-hidden="true"
-                    class="h-[76px] w-[76px] object-contain"
-                >
-            </div>
+        <div class="grid grid-cols-[minmax(0,1fr)_124px] items-center gap-4 p-5">
 
             <div class="min-w-0">
 

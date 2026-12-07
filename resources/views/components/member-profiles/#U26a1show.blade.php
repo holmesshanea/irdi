@@ -45,37 +45,10 @@ class extends Component
             route('member-profiles.card', $profile) .
             '" width="100%" height="320" style="max-width:700px;border:0;" loading="lazy"></iframe>';
 
-        $reviewStats = $profile->propertyReviews()
-            ->visible()
-            ->selectRaw('
-                COUNT(*) as review_count,
-                SUM(CASE WHEN would_allow_return = 1 THEN 1 ELSE 0 END) as return_count,
-                AVG(
-                    CASE
-                        WHEN overall_experience IS NOT NULL
-                            THEN overall_experience
-                        WHEN care_of_property IS NOT NULL
-                            THEN (
-                                respect_for_property
-                                + communication_courtesy
-                                + care_of_property
-                            ) / 3.0
-                        ELSE NULL
-                    END
-                ) as average_rating
-            ')
-            ->first();
-
-        $this->propertyReviewCount = (int) $reviewStats->review_count;
-
-        $this->wouldAllowReturnCount = (int) $reviewStats->return_count;
-
-        if ($this->propertyReviewCount >= 3) {
-            $this->propertyReviewRating = round(
-                (float) $reviewStats->average_rating,
-                1
-            );
-        }
+        $reviews = $profile->propertyReviewSummary();
+        $this->propertyReviewCount = $reviews['count'];
+        $this->wouldAllowReturnCount = $reviews['would_allow_return'];
+        $this->propertyReviewRating = $reviews['rating'];
     }
 
     public function render()

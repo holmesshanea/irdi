@@ -9,7 +9,6 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" href="{{ asset('irdi-logo.png') }}">
 
     {{-- SEO --}}
     <title>{{ $title ?? 'IRDI | International Responsible Detectorist Institute' }}</title>
@@ -83,7 +82,6 @@
                     'name' => 'International Responsible Detectorist Institute',
                     'alternateName' => 'IRDI',
                     'url' => url('/'),
-                    'logo' => asset('irdi-logo.png'),
                     'description' => 'IRDI promotes responsible metal detecting, ethical stewardship, respect for landowners, and preservation of our shared history.',
                 ],
                 [
@@ -159,13 +157,6 @@
         href="{{ route('home') }}"
         class="flex items-center gap-2"
     >
-        <img
-            src="{{ asset('irdi-logo.png') }}"
-            alt=""
-            aria-hidden="true"
-            class="h-12 w-12 rounded-full object-contain lg:h-20 lg:w-20"
-        >
-
         <span class="text-lg font-bold text-irdi-green lg:text-xl">
             IRDI
         </span>
@@ -479,22 +470,7 @@
             href="{{ route('home') }}"
             class="flex items-center gap-3"
         >
-            <img
-                src="{{ asset('irdi-logo.png') }}"
-                alt=""
-                aria-hidden="true"
-                class="h-12 w-12 rounded-full object-contain"
-            >
-
-            <div class="min-w-0">
-                <div class="font-bold text-irdi-green">
-                    IRDI
-                </div>
-
-                <div class="mt-0.5 text-xs leading-4 text-zinc-500">
-                    International Responsible Detectorist Institute
-                </div>
-            </div>
+            <span class="text-lg font-bold text-irdi-green">IRDI</span>
         </a>
 
         <flux:sidebar.collapse
@@ -818,30 +794,7 @@
             {{-- IRDI identity --}}
             <div>
 
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-
-                    <a
-                        href="{{ route('home') }}"
-                        class="shrink-0"
-                    >
-                        <img
-                            src="{{ asset('irdi-logo.png') }}"
-                            alt="IRDI logo"
-                            class="h-20 w-20 rounded-full object-contain"
-                        >
-                    </a>
-
-                    <div>
-                        <p class="text-lg font-bold text-irdi-green">
-                            IRDI
-                        </p>
-
-                        <p class="mt-1 text-sm text-zinc-600">
-                            The International Responsible Detectorist Institute
-                        </p>
-                    </div>
-
-                </div>
+                <a href="{{ route('home') }}" class="text-lg font-bold text-irdi-green">IRDI</a>
 
                 <p class="mt-4 max-w-sm text-sm leading-6 text-zinc-500">
                     {{ __('common.tagline') }}

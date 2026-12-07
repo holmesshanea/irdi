@@ -5,6 +5,7 @@ use App\Http\Controllers\FoundingSupporterAdminController;
 use App\Http\Controllers\LandownerIntroductionController;
 use App\Http\Controllers\LandownerPermissionController;
 use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\PermissionAgreementController;
 use App\Http\Controllers\PrivateProfileImageController;
 use App\Http\Controllers\PropertyReviewInvitationController;
 use App\Models\FoundingSupporter;
@@ -351,10 +352,24 @@ Route::livewire(
 Route::middleware(['auth', 'verified'])->prefix('account/permissions')->name('account.permissions.')->group(function (): void {
     Route::get('/', [LandownerPermissionController::class, 'index'])->name('index');
     Route::post('/', [LandownerPermissionController::class, 'store'])->name('store');
+    Route::get('/new', [PermissionAgreementController::class, 'form'])->name('new');
+    Route::post('/new', [PermissionAgreementController::class, 'create'])->middleware('throttle:10,60,agreement-create:')->name('create');
     Route::get('/{permission}', [LandownerPermissionController::class, 'show'])->name('show');
+    Route::get('/{permission}/flyer', [PermissionAgreementController::class, 'flyer'])->name('flyer');
+    Route::get('/{permission}/copy', [PermissionAgreementController::class, 'memberCopy'])->name('copy');
+    Route::post('/{permission}/contact', [PermissionAgreementController::class, 'confirmContact'])->name('contact');
+    Route::post('/{permission}/revise', [PermissionAgreementController::class, 'revise'])->name('revise');
 });
 Route::get('/landowner/permission/{token}', [LandownerPermissionController::class, 'respond'])->name('landowner-permissions.respond');
 Route::post('/landowner/permission/{token}', [LandownerPermissionController::class, 'decision'])->middleware('throttle:10,1')->name('landowner-permissions.decision');
+
+Route::prefix('/p/{code}')->name('permission-agreements.')->where(['code' => '[A-Za-z0-9]{24}'])->group(function (): void {
+    Route::get('/', [PermissionAgreementController::class, 'preview'])->name('preview');
+    Route::post('/email', [PermissionAgreementController::class, 'sendCode'])->middleware('throttle:8,15,agreement-email:')->name('email');
+    Route::post('/verify', [PermissionAgreementController::class, 'verifyCode'])->middleware('throttle:8,15,agreement-verify:')->name('verify');
+    Route::post('/respond', [PermissionAgreementController::class, 'ownerDecision'])->middleware('throttle:10,1')->name('respond');
+    Route::get('/copy', [PermissionAgreementController::class, 'ownerCopy'])->name('copy');
+});
 
 // Permission oversight is restricted to administrators and never exposes response tokens.
 Route::get('/admin/landowner-permissions', [AdminLandownerPermissionController::class, 'index'])

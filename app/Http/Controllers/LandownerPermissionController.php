@@ -72,7 +72,7 @@ class LandownerPermissionController extends Controller
     {
         abort_unless(strlen($token) === 64 && ctype_alnum($token), 404);
 
-        return LandownerPermission::query()->with('memberProfile.user')->where('access_token_hash', hash('sha256', $token))->firstOrFail();
+        return LandownerPermission::query()->with('memberProfile.user')->whereNull('share_code')->where('access_token_hash', hash('sha256', $token))->firstOrFail();
     }
 
     public function respond(string $token): View
@@ -84,7 +84,7 @@ class LandownerPermissionController extends Controller
     {
         $data = $request->validate(['decision' => ['required', 'in:approved,declined,withdrawn'], 'landowner_conditions' => ['nullable', 'string', 'max:3000'], 'authority_confirmed' => ['accepted_if:decision,approved']]);
         $permission = DB::transaction(function () use ($token, $data): LandownerPermission {
-            $permission = LandownerPermission::query()->where('access_token_hash', hash('sha256', $token))->lockForUpdate()->firstOrFail();
+            $permission = LandownerPermission::query()->whereNull('share_code')->where('access_token_hash', hash('sha256', $token))->lockForUpdate()->firstOrFail();
             if ($data['decision'] === 'withdrawn') {
                 abort_unless($permission->status === 'approved' && ! $permission->withdrawn_at, 409);
                 $permission->withdrawn_at = now();
@@ -120,6 +120,10 @@ class LandownerPermissionController extends Controller
     public function show(Request $request, LandownerPermission $permission): View
     {
         abort_unless($permission->memberProfile()->where('user_id', $request->user()->id)->exists(), 403);
+
+        if ($permission->share_code) {
+            return app(PermissionAgreementController::class)->record($permission);
+        }
 
         return view('pages.permissions.record', ['permission' => $permission]);
     }

@@ -13,7 +13,7 @@ class AdminLandownerPermissionController extends Controller
         abort_unless($request->user()?->isAdministrator(), 403);
 
         $status = $request->query('status', 'all');
-        abort_unless(is_string($status) && in_array($status, ['all', 'pending', 'approved', 'declined', 'withdrawn'], true), 404);
+        abort_unless(is_string($status) && in_array($status, ['all', 'pending', 'changes_requested', 'approved', 'declined', 'withdrawn'], true), 404);
 
         $permissions = LandownerPermission::query()
             ->with('memberProfile.user')

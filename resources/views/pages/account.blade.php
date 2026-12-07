@@ -68,6 +68,10 @@
 
             <div class="mx-auto max-w-3xl">
 
+                <a href="{{ route('account.permissions.index') }}" class="mb-6 inline-block rounded-lg bg-irdi-green px-5 py-3 font-semibold text-white">
+                    {{ __('Landowner permissions') }}
+                </a>
+
                 {{-- Account Overview --}}
                 <section>
 

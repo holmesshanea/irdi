@@ -45,6 +45,39 @@ class MemberProfile extends Model
         return $this->hasMany(PropertyReview::class);
     }
 
+    /** @return array{count: int, would_allow_return: int, rating: ?float} */
+    public function propertyReviewSummary(): array
+    {
+        $reviewStats = $this->propertyReviews()
+            ->visible()
+            ->selectRaw('
+                COUNT(*) as review_count,
+                SUM(CASE WHEN would_allow_return = 1 THEN 1 ELSE 0 END) as return_count,
+                AVG(
+                    CASE
+                        WHEN overall_experience IS NOT NULL
+                            THEN overall_experience
+                        WHEN care_of_property IS NOT NULL
+                            THEN (
+                                respect_for_property
+                                + communication_courtesy
+                                + care_of_property
+                            ) / 3.0
+                        ELSE NULL
+                    END
+                ) as average_rating
+            ')
+            ->toBase()->first();
+
+        $count = (int) ($reviewStats->review_count ?? 0);
+
+        return [
+            'count' => $count,
+            'would_allow_return' => (int) ($reviewStats->return_count ?? 0),
+            'rating' => $count >= 3 ? round((float) ($reviewStats->average_rating ?? 0), 1) : null,
+        ];
+    }
+
     protected function casts(): array
     {
         return [

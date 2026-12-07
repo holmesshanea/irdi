@@ -21,7 +21,7 @@
 <body>
     <div class="toolbar"><button type="button" onclick="window.print()">Print or Save as PDF — Introduction &amp; Permission Packet</button></div>
     <main class="introduction">
-        <p class="eyebrow">International Responsible Detectorists Institute</p>
+        <p class="eyebrow">IRDI</p>
         <h1>A respectful request for permission to metal detect</h1>
         <p>Hello,</p>
         <p>My name is <strong>{{ $profile->publicName() }}</strong>. I enjoy metal detecting and am writing to respectfully ask whether you would consider allowing me to detect on your property, under conditions you choose.</p>
@@ -36,7 +36,7 @@
         <hr><p class="small">IRDI encourages ethical metal detecting, historical preservation, and respect for landowners. Learn more at <a href="{{ route('code-of-ethics') }}">{{ route('code-of-ethics') }}</a>.</p>
     </main>
     <main class="agreement" aria-label="Landowner Metal Detecting Permission Agreement">
-        <p class="eyebrow">International Responsible Detectorists Institute · Companion Document</p>
+        <p class="eyebrow">IRDI · Companion Document</p>
         <h1>Landowner Metal Detecting Permission Agreement</h1>
         <p class="small"><strong>Complete together in person.</strong> This document is separate from the introduction flyer. No permission is granted unless an authorized property representative and the detectorist agree and sign below. Print two copies, or make a copy of the fully signed agreement for each party.</p>
         <h2>1. People and property</h2>
