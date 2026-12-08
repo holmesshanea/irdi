@@ -5,6 +5,7 @@ use App\Models\LandownerPermission;
 use App\Models\MemberProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 
 function makeSharedPermissionTerms(MemberProfile $profile): array
 {
@@ -221,4 +222,85 @@ test('an expired in-person code cannot be used and the detectorist can issue a f
 
     $this->get(route('permission-agreements.preview', $oldCode))->assertNotFound();
     $this->get(route('permission-agreements.preview', $permission->share_code))->assertOk()->assertSee('Give permission');
+});
+
+test('a reusable flyer opens the public profile and a landowner starts a private offer without email', function () {
+    Mail::fake();
+    $profile = permissionDetectorist();
+    $profileUrl = route('member-profiles.show', $profile);
+    $flyer = route('account.permissions.reusable-flyer', $profile);
+
+    $this->actingAs($profile->user)->get(route('account.permissions.index'))->assertOk()->assertSee($flyer);
+    $this->get($flyer)->assertOk()->assertSee($profileUrl)->assertSee('Offer permission to detect');
+    expect(LandownerPermission::query()->count())->toBe(0);
+    $this->actingAs(User::factory()->create())->get($flyer)->assertNotFound();
+    auth()->guard()->logout();
+
+    $form = route('owner-offers.form', $profile);
+    $this->get($profileUrl)->assertOk()->assertSee($form)->assertSee('Offer permission to detect');
+    $this->get($form)->assertOk()->assertSee('Sign and send permission offer')->assertDontSee('name="email"', false);
+    $result = $this->post(route('owner-offers.create', $profile), makeSharedPermissionTerms($profile) + ['authority' => '1']);
+    $result->assertRedirect();
+
+    $permission = LandownerPermission::query()->sole();
+    $privateLink = $result->headers->get('Location');
+    $copy = URL::signedRoute('owner-offers.copy', $permission->share_code);
+    expect($permission->isOwnerStarted())->toBeTrue()
+        ->and($permission->landowner_email)->toBeNull()
+        ->and($permission->effectiveStatus())->toBe('awaiting_detectorist')
+        ->and($permission->agreement['detectorist'])->toBeNull();
+    Mail::assertSent(LandownerPermissionNotice::class, fn ($mail) => $mail->hasTo($profile->user->email)
+        && str_contains($mail->bodyText, 'A landowner offered permission.'));
+    $this->get(route('owner-offers.show', $permission->share_code))->assertForbidden();
+    $this->get(route('permission-agreements.preview', $permission->share_code))->assertNotFound();
+    $this->get($privateLink)->assertOk()->assertSee('Save your private link')->assertSee('Private farm address')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+    $this->get($copy)->assertNotFound();
+
+    $signature = ['version' => 1, 'signer_name' => 'Example Detectorist', 'intent' => '1'];
+    $this->actingAs(User::factory()->create())->post(route('account.permissions.countersign', $permission), $signature)->assertNotFound();
+    $this->actingAs($profile->user)->get(route('account.permissions.show', $permission))
+        ->assertOk()->assertSee('Sign and complete agreement')->assertDontSee($privateLink);
+    $this->post(route('account.permissions.countersign', $permission), $signature)->assertRedirect();
+
+    auth()->guard()->logout();
+    $this->get($privateLink)->assertOk()->assertSee('Granted');
+    $this->get($copy)->assertDownload('IRDI-permission-'.$permission->id.'.html')->assertSee('Private farm address');
+});
+
+test('new terms on a landowner offer require a new signature and optional email is verified before the private link is sent', function () {
+    Mail::fake();
+    $profile = permissionDetectorist();
+    $terms = makeSharedPermissionTerms($profile);
+    $response = $this->post(route('owner-offers.create', $profile), $terms + ['authority' => '1']);
+    $response->assertRedirect();
+    $permission = LandownerPermission::query()->sole();
+    $privateLink = $response->headers->get('Location');
+    $emailUrl = URL::signedRoute('owner-offers.email', $permission->share_code);
+    $verifyUrl = URL::signedRoute('owner-offers.verify', $permission->share_code);
+
+    $this->post($emailUrl, ['email' => 'owner@example.test'])->assertRedirect($privateLink);
+    $delivery = Mail::sent(LandownerPermissionNotice::class, fn ($mail) => $mail->hasTo('owner@example.test'))->sole();
+    expect($delivery->bodyText)->not->toContain($privateLink);
+    expect($permission->refresh()->landowner_email)->toBeNull();
+    preg_match('/\b\d{6}\b/', $delivery->bodyText, $matches);
+    $this->post($verifyUrl, ['verification_code' => $matches[0]])->assertRedirect($privateLink);
+    expect($permission->refresh()->landowner_email)->toBe('owner@example.test');
+    Mail::assertSent(LandownerPermissionNotice::class, fn ($mail) => $mail->hasTo('owner@example.test')
+        && str_contains($mail->bodyText, $privateLink));
+
+    $terms['areas'] = 'West field only';
+    $this->actingAs($profile->user)->get(route('account.permissions.show', $permission))->assertOk()->assertSee('Propose changes');
+    $this->post(route('account.permissions.revise', $permission), $terms + ['version' => 1])->assertRedirect();
+    expect($permission->refresh()->agreement['landowner'])->toBeNull()
+        ->and($permission->agreement_version)->toBe(2);
+
+    auth()->guard()->logout();
+    $this->get($privateLink)->assertOk()->assertSee('West field only')->assertSee('Sign and grant permission');
+    $ownerSignature = ['decision' => 'sign', 'signer_name' => 'Example Landowner', 'authority' => '1', 'intent' => '1'];
+    $this->post($privateLink, $ownerSignature + ['version' => 1])->assertConflict();
+    $this->post($privateLink, $ownerSignature + ['version' => 2])->assertRedirect($privateLink);
+    $this->get($privateLink)->assertOk()->assertSee('Granted');
+    $this->post($privateLink, ['decision' => 'withdraw', 'version' => 2])->assertRedirect($privateLink);
+    expect($permission->refresh()->effectiveStatus())->toBe('withdrawn');
 });

@@ -46,7 +46,7 @@ class AddSecurityHeaders
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         }
 
-        if ($request->routeIs('permission-agreements.*', 'account.permissions.*', 'landowner-permissions.*')) {
+        if ($request->routeIs('permission-agreements.*', 'owner-offers.*', 'account.permissions.*', 'landowner-permissions.*')) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }

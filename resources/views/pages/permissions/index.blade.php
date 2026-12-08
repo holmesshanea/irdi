@@ -6,7 +6,12 @@
             @if (auth()->user()->isInGoodStanding())
                 <div class="flex flex-wrap gap-3">
                     <a class="inline-block rounded-lg bg-irdi-green px-5 py-3 font-semibold text-white" href="{{ route('account.permissions.new', ['in_person' => 1]) }}">{{ __('Start new permission') }}</a>
-                    <a class="inline-block rounded-lg border border-zinc-300 px-5 py-3 font-semibold text-irdi-green" href="{{ route('account.permissions.new') }}">{{ __('Create a leave-behind flyer') }}</a>
+                    @foreach ($profiles->filter(fn ($profile) => $profile->acceptsLandownerOffers()) as $profile)
+                        <a class="inline-block rounded-lg border border-zinc-300 px-5 py-3 font-semibold text-irdi-green" href="{{ route('account.permissions.reusable-flyer', $profile) }}" target="_blank" rel="noopener">
+                            {{ __('Print reusable flyer') }}{{ $profiles->count() > 1 ? ' · '.$profile->publicName() : '' }}
+                        </a>
+                    @endforeach
+                    <a class="inline-block rounded-lg border border-zinc-300 px-5 py-3 font-semibold text-irdi-green" href="{{ route('account.permissions.new') }}">{{ __('Create a property-specific request') }}</a>
                 </div>
             @endif
         </header>

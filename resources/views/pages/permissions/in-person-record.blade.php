@@ -1,6 +1,7 @@
 <x-layouts.public :title="__('Permission request | IRDI')" :noindex="true">
     @php
         $status = $permission->effectiveStatus();
+        $ownerStarted = $permission->isOwnerStarted();
         $button = 'inline-block rounded-lg bg-irdi-green px-5 py-3 font-semibold text-white';
         $secondary = 'inline-block rounded-lg border border-zinc-300 px-5 py-3 font-semibold text-irdi-green';
     @endphp
@@ -12,7 +13,7 @@
         </header>
         @include('pages.permissions.feedback')
 
-        @if ($canShare && $status === 'pending')
+        @if (! $ownerStarted && $canShare && $status === 'pending')
             <section class="space-y-4 rounded-xl border border-zinc-200 p-5">
                 <h2 class="text-xl font-semibold">{{ __('Have the landowner scan this QR code') }}</h2>
                 <p>{{ __('The QR code is valid for :minutes minutes from creation. After the landowner responds, refresh this page.', ['minutes' => \App\Http\Controllers\PermissionAgreementController::IN_PERSON_QR_MINUTES]) }}</p>
@@ -21,7 +22,7 @@
                 </div>
                 <a class="{{ $secondary }}" href="{{ route('account.permissions.show', $permission) }}">{{ __('Refresh status') }}</a>
             </section>
-        @elseif ($canShare && $permission->status === 'pending' && ! $permission->isRequestDateExpired())
+        @elseif (! $ownerStarted && $canShare && $permission->status === 'pending' && ! $permission->isRequestDateExpired())
             <form method="POST" action="{{ route('account.permissions.renew-qr', $permission) }}">
                 @csrf
                 <button class="{{ $button }}">{{ __('Get a new QR code') }}</button>
@@ -55,6 +56,19 @@
                 </label>
                 <button class="{{ $button }}">{{ __('Sign and complete agreement') }}</button>
             </form>
+
+            @if ($ownerStarted)
+                <details @if ($errors->any()) open @endif class="rounded-xl border border-zinc-200 p-5">
+                    <summary class="cursor-pointer font-semibold">{{ __('Propose changes') }}</summary>
+                    <p class="mt-3">{{ __('The landowner must review and sign the revised agreement.') }}</p>
+                    <form class="mt-4 space-y-6" method="POST" action="{{ route('account.permissions.revise', $permission) }}">
+                        @csrf
+                        <input type="hidden" name="version" value="{{ $permission->agreement_version }}">
+                        @include('pages.permissions.term-fields', ['terms' => $permission->agreement['terms'], 'standardTerms' => $permission->agreement['terms']['standard_terms'], 'signerName' => auth()->user()->name])
+                        <button class="{{ $button }}">{{ __('Sign and send revised agreement') }}</button>
+                    </form>
+                </details>
+            @endif
         @endif
     </section>
 </x-layouts.public>

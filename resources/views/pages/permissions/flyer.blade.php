@@ -24,8 +24,10 @@
             <strong>IRDI</strong>
             <h1>{{ __('May I metal detect on your property?') }}</h1>
             <p>{{ __('Hello, my name is :name. I’d like to ask your permission to metal detect on your property. I’m happy to work within the areas, dates and conditions you choose.', ['name' => $profile->publicName()]) }}</p>
-            <p>{{ __('Scan to see my IRDI profile and landowner feedback, then review my request when it’s convenient for you. You can sign, suggest changes, or decline.') }}</p>
-            <div class="qr" role="img" aria-label="{{ __('QR code for this permission request') }}">{!! $qrCode !!}</div>
+            <p>{{ ($reusable ?? false)
+                ? __('Scan to see my IRDI profile and landowner feedback. If you’re interested, choose “Offer permission to detect” to set the terms for your property.')
+                : __('Scan to see my IRDI profile and landowner feedback, then review my request when it’s convenient for you. You can sign, suggest changes, or decline.') }}</p>
+            <div class="qr" role="img" aria-label="{{ ($reusable ?? false) ? __('QR code linking to public member profile') : __('QR code for this permission request') }}">{!! $qrCode !!}</div>
             <p>{{ __('You can also type this address into your browser:') }}<br><a href="{{ $shareUrl }}">{{ $shareUrl }}</a></p>
             <p>{{ __('Thank you for considering my request.') }}<br><strong>{{ $profile->publicName() }}</strong></p>
         </article>

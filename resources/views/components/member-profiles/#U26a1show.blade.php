@@ -185,6 +185,14 @@ class extends Component
                         </div>
                     @endif
 
+                    @if ($profile->acceptsLandownerOffers())
+                        <div class="mt-6 flex justify-center">
+                            <flux:button :href="route('owner-offers.form', $profile)" variant="primary">
+                                {{ __('Offer permission to detect') }}
+                            </flux:button>
+                        </div>
+                    @endif
+
                     @if (
                         auth()->check()
                         && auth()->user()->membership_status === 'active'

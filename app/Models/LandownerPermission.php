@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * @phpstan-type AgreementTerms array{property: string, areas: string, starts_on: string, ends_on: string, hours: ?string, activity: string, conditions: ?string, finds: string, standard_terms: string}
  * @phpstan-type AgreementSignature array{name: string, signed_at: string}
  *
- * @property array{terms: AgreementTerms, detectorist: AgreementSignature|null, landowner: AgreementSignature|null, landowner_locale?: string, in_person?: true}|null $agreement
+ * @property array{terms: AgreementTerms, detectorist: AgreementSignature|null, landowner: AgreementSignature|null, landowner_locale?: string, in_person?: true, owner_started?: true}|null $agreement
  */
 class LandownerPermission extends Model
 {
@@ -62,6 +62,11 @@ class LandownerPermission extends Model
     public function isInPerson(): bool
     {
         return $this->agreement['in_person'] ?? false;
+    }
+
+    public function isOwnerStarted(): bool
+    {
+        return $this->agreement['owner_started'] ?? false;
     }
 
     public function isAwaitingResponse(): bool

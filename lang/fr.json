@@ -1409,5 +1409,22 @@
     "Property address": "Adresse de la propriété",
     "Enter the address where detecting will be allowed.": "Saisissez l’adresse où la détection sera autorisée.",
     "Deny": "Refuser",
-    "The detectorist needs to sign the same terms. Refresh this page after they sign to download your copy.": "Le détectoriste doit signer les mêmes conditions. Actualisez la page après sa signature pour télécharger votre copie."
+    "The detectorist needs to sign the same terms. Refresh this page after they sign to download your copy.": "Le détectoriste doit signer les mêmes conditions. Actualisez la page après sa signature pour télécharger votre copie.",
+    "Offer permission to detect": "Proposer une autorisation de détection",
+    "Print reusable flyer": "Imprimer le dépliant réutilisable",
+    "Create a property-specific request": "Créer une demande pour une propriété précise",
+    "Scan to see my IRDI profile and landowner feedback. If you’re interested, choose “Offer permission to detect” to set the terms for your property.": "Scannez le code pour consulter mon profil IRDI et les avis de propriétaires. Si cela vous intéresse, choisissez « Proposer une autorisation de détection » pour définir les conditions applicables à votre propriété.",
+    "QR code linking to public member profile": "Code QR vers le profil public du membre",
+    "Propose changes": "Proposer des modifications",
+    "The landowner must review and sign the revised agreement.": "Le propriétaire doit examiner et signer l’accord révisé.",
+    "Metal detecting and hand recovery.": "Détection de métaux et récupération à la main.",
+    "Set the conditions for detecting on your property. The agreement takes effect after you and the detectorist both sign.": "Fixez les conditions de détection sur votre propriété. L’accord entre en vigueur une fois signé par vous et le détectoriste.",
+    "Sign and send permission offer": "Signer et envoyer la proposition d’autorisation",
+    "The detectorist has been notified. Save this page to check their response later.": "Le détectoriste a été informé. Enregistrez cette page pour consulter sa réponse plus tard.",
+    "Save your private link": "Enregistrer votre lien privé",
+    "Bookmark this page or copy the link below. Anyone with the link can view and respond to this agreement.": "Ajoutez cette page à vos favoris ou copiez le lien ci-dessous. Toute personne disposant du lien peut consulter l’accord et y répondre.",
+    "Email me the link (optional)": "M’envoyer le lien par e-mail (facultatif)",
+    "A landowner offered permission. Review the agreement and decide whether to sign.": "Un propriétaire vous a proposé une autorisation. Examinez l’accord et décidez si vous souhaitez le signer.",
+    "Here is your private link to review and download the permission agreement.": "Voici votre lien privé pour consulter et télécharger l’accord d’autorisation.",
+    "Your email is verified.": "Votre adresse e-mail est vérifiée."
 }

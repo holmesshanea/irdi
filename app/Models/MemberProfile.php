@@ -45,6 +45,11 @@ class MemberProfile extends Model
         return $this->hasMany(PropertyReview::class);
     }
 
+    public function acceptsLandownerOffers(): bool
+    {
+        return $this->directory_visible && ! $this->personal_information_hidden && $this->user->isInGoodStanding();
+    }
+
     /** @return array{count: int, would_allow_return: int, rating: ?float} */
     public function propertyReviewSummary(): array
     {

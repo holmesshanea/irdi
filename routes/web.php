@@ -262,6 +262,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::get('/directory/{profile:username}/introduction', LandownerIntroductionController::class)
     ->name('member-profiles.introduction');
 
+Route::get('/directory/{profile:username}/offer-permission', [PermissionAgreementController::class, 'offerForm'])->name('owner-offers.form');
+Route::post('/directory/{profile:username}/offer-permission', [PermissionAgreementController::class, 'createOffer'])
+    ->middleware('throttle:5,60,landowner-offer:')->name('owner-offers.create');
+
 Route::livewire(
     '/directory/{profile:username}/card',
     'member-profiles.card'
@@ -354,6 +358,7 @@ Route::middleware(['auth', 'verified'])->prefix('account/permissions')->name('ac
     Route::post('/', [LandownerPermissionController::class, 'store'])->name('store');
     Route::get('/new', [PermissionAgreementController::class, 'form'])->name('new');
     Route::post('/new', [PermissionAgreementController::class, 'create'])->middleware('throttle:10,60,agreement-create:')->name('create');
+    Route::get('/reusable-flyer/{profile:username}', [PermissionAgreementController::class, 'reusableFlyer'])->name('reusable-flyer');
     Route::get('/{permission}', [LandownerPermissionController::class, 'show'])->name('show');
     Route::get('/{permission}/flyer', [PermissionAgreementController::class, 'flyer'])->name('flyer');
     Route::get('/{permission}/copy', [PermissionAgreementController::class, 'memberCopy'])->name('copy');
@@ -371,6 +376,14 @@ Route::prefix('/p/{code}')->name('permission-agreements.')->where(['code' => '[A
     Route::post('/verify', [PermissionAgreementController::class, 'verifyCode'])->middleware('throttle:8,15,agreement-verify:')->name('verify');
     Route::post('/respond', [PermissionAgreementController::class, 'ownerDecision'])->middleware('throttle:10,1')->name('respond');
     Route::get('/copy', [PermissionAgreementController::class, 'ownerCopy'])->name('copy');
+});
+
+Route::prefix('/owner-offers/{code}')->name('owner-offers.')->where(['code' => '[A-Za-z0-9]{24}'])->middleware('signed')->group(function (): void {
+    Route::get('/', [PermissionAgreementController::class, 'showOffer'])->name('show');
+    Route::post('/', [PermissionAgreementController::class, 'respondToOffer'])->middleware('throttle:10,1,owner-offer-respond:')->name('respond');
+    Route::get('/copy', [PermissionAgreementController::class, 'offerCopy'])->name('copy');
+    Route::post('/email', [PermissionAgreementController::class, 'emailOfferCode'])->middleware('throttle:8,15,owner-offer-email:')->name('email');
+    Route::post('/verify', [PermissionAgreementController::class, 'verifyOfferEmail'])->middleware('throttle:8,15,owner-offer-verify:')->name('verify');
 });
 
 // Permission oversight is restricted to administrators and never exposes response tokens.

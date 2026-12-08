@@ -7,12 +7,12 @@
     <legend class="mb-2 text-lg font-semibold text-irdi-green">{{ __('Property and visit details') }}</legend>
     @unless ($inPerson ?? false)
         <label class="block">
-            {{ __('Property location or description') }}
+            {{ ($ownerOffer ?? false) ? __('Property address') : __('Property location or description') }}
             <input class="{{ $input }}" name="property_label" required maxlength="150" value="{{ old('property_label', $terms['property'] ?? '') }}">
         </label>
     @endunless
     <label class="block">
-        {{ __('Areas where you want to detect') }}
+        {{ ($ownerOffer ?? false) ? __('Approved areas') : __('Areas where you want to detect') }}
         <textarea class="{{ $input }}" name="areas" required maxlength="1500" rows="2" placeholder="{{ __('For example, the field west of the barn') }}">{{ old('areas', $terms['areas'] ?? '') }}</textarea>
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -31,7 +31,7 @@
     </label>
     <label class="block">
         {{ __('Detecting and recovery methods') }}
-        <textarea class="{{ $input }}" name="proposed_activity" required maxlength="1500" rows="2">{{ old('proposed_activity', $terms['activity'] ?? __('Metal detecting and hand recovery. I will fill any holes and restore the ground.')) }}</textarea>
+        <textarea class="{{ $input }}" name="proposed_activity" required maxlength="1500" rows="2">{{ old('proposed_activity', $terms['activity'] ?? (($ownerOffer ?? false) ? __('Metal detecting and hand recovery.') : __('Metal detecting and hand recovery. I will fill any holes and restore the ground.'))) }}</textarea>
     </label>
     <label class="block">
         {{ __('Handling of finds') }}

@@ -1409,5 +1409,22 @@
     "Property address": "Grundstücksadresse",
     "Enter the address where detecting will be allowed.": "Geben Sie die Adresse ein, an der die Suche erlaubt sein soll.",
     "Deny": "Ablehnen",
-    "The detectorist needs to sign the same terms. Refresh this page after they sign to download your copy.": "Der Sondengänger muss dieselben Bedingungen unterschreiben. Aktualisieren Sie diese Seite nach der Unterschrift, um Ihre Kopie herunterzuladen."
+    "The detectorist needs to sign the same terms. Refresh this page after they sign to download your copy.": "Der Sondengänger muss dieselben Bedingungen unterschreiben. Aktualisieren Sie diese Seite nach der Unterschrift, um Ihre Kopie herunterzuladen.",
+    "Offer permission to detect": "Suchgenehmigung anbieten",
+    "Print reusable flyer": "Wiederverwendbaren Flyer drucken",
+    "Create a property-specific request": "Anfrage für ein bestimmtes Grundstück erstellen",
+    "Scan to see my IRDI profile and landowner feedback. If you’re interested, choose “Offer permission to detect” to set the terms for your property.": "Scannen Sie den Code, um mein IRDI-Profil und die Bewertungen von Grundstückseigentümern zu sehen. Wenn Sie Interesse haben, wählen Sie „Suchgenehmigung anbieten“, um die Bedingungen für Ihr Grundstück festzulegen.",
+    "QR code linking to public member profile": "QR-Code zum öffentlichen Mitgliedsprofil",
+    "Propose changes": "Änderungen vorschlagen",
+    "The landowner must review and sign the revised agreement.": "Der Grundstückseigentümer muss die überarbeitete Vereinbarung prüfen und unterschreiben.",
+    "Metal detecting and hand recovery.": "Metallsuche und Bergung von Hand.",
+    "Set the conditions for detecting on your property. The agreement takes effect after you and the detectorist both sign.": "Legen Sie die Bedingungen für die Suche auf Ihrem Grundstück fest. Die Vereinbarung tritt in Kraft, nachdem Sie beide unterschrieben haben.",
+    "Sign and send permission offer": "Genehmigungsangebot unterschreiben und senden",
+    "The detectorist has been notified. Save this page to check their response later.": "Der Sondengänger wurde benachrichtigt. Speichern Sie diese Seite, um seine Antwort später zu sehen.",
+    "Save your private link": "Privaten Link speichern",
+    "Bookmark this page or copy the link below. Anyone with the link can view and respond to this agreement.": "Speichern Sie diese Seite als Lesezeichen oder kopieren Sie den folgenden Link. Wer den Link hat, kann die Vereinbarung einsehen und darauf antworten.",
+    "Email me the link (optional)": "Link per E-Mail senden (optional)",
+    "A landowner offered permission. Review the agreement and decide whether to sign.": "Ein Grundstückseigentümer hat eine Genehmigung angeboten. Prüfen Sie die Vereinbarung und entscheiden Sie, ob Sie unterschreiben möchten.",
+    "Here is your private link to review and download the permission agreement.": "Hier ist Ihr privater Link zum Prüfen und Herunterladen der Genehmigungsvereinbarung.",
+    "Your email is verified.": "Ihre E-Mail-Adresse wurde bestätigt."
 }

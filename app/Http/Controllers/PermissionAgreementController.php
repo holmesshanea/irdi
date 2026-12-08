@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -84,6 +85,13 @@ class PermissionAgreementController extends Controller
 
     public function record(LandownerPermission $permission): View
     {
+        if ($permission->isOwnerStarted()) {
+            return view('pages.permissions.in-person-record', [
+                'permission' => $permission,
+                'canShare' => $this->shareableProfile($permission),
+            ]);
+        }
+
         $shareUrl = route('permission-agreements.preview', $permission->share_code);
 
         return view($permission->isInPerson() ? 'pages.permissions.in-person-record' : 'pages.permissions.agreement-record', [
@@ -111,6 +119,7 @@ class PermissionAgreementController extends Controller
     public function preview(Request $request, string $code): View
     {
         $permission = $this->byCode($code);
+        abort_if($permission->isOwnerStarted(), 404);
         $profile = $this->shareableProfile($permission) ? $permission->memberProfile : null;
 
         if ($permission->isInPerson()) {
@@ -140,7 +149,7 @@ class PermissionAgreementController extends Controller
     public function sendCode(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
-        abort_if($permission->isInPerson(), 404);
+        abort_if($permission->isInPerson() || $permission->isOwnerStarted(), 404);
         $email = Str::lower($request->validate(['email' => ['required', 'email', 'max:255']])['email']);
         $key = $this->sessionKey($permission);
         $request->session()->forget($key.'.challenge');
@@ -148,18 +157,8 @@ class PermissionAgreementController extends Controller
         $reviewable = $permission->isAwaitingResponse() && $this->shareableProfile($permission);
         $existingOwner = $permission->landowner_email === $email;
         $eligible = $existingOwner || ($reviewable && $permission->landowner_email === null);
-        $rateKey = 'permission-signing-code:'.hash('sha256', $email);
-
-        if ($eligible && RateLimiter::attempt($rateKey, 5, static fn () => true, 900)) {
-            $verificationCode = (string) random_int(100000, 999999);
-            if ($this->mail($email, __('IRDI email verification'),
-                __('Your IRDI permission request code is :code. It expires in 10 minutes.', ['code' => $verificationCode]))) {
-                $request->session()->put($key.'.challenge', [
-                    'email' => $email,
-                    'hash' => Hash::make($verificationCode),
-                    'expires' => now()->addMinutes(10)->timestamp,
-                ]);
-            }
+        if ($eligible) {
+            $this->sendEmailChallenge($request, $email, $key.'.challenge');
         }
 
         return redirect()->route('permission-agreements.preview', $code)->with('code_requested', true)
@@ -169,17 +168,15 @@ class PermissionAgreementController extends Controller
     public function verifyCode(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
-        abort_if($permission->isInPerson(), 404);
-        $value = $request->validate(['verification_code' => ['required', 'digits:6']])['verification_code'];
+        abort_if($permission->isInPerson() || $permission->isOwnerStarted(), 404);
         $key = $this->sessionKey($permission);
-        $challenge = $request->session()->get($key.'.challenge');
+        $challenge = $this->verifiedChallenge($request, $key.'.challenge');
 
-        if (! $challenge || $challenge['expires'] < now()->timestamp || ! Hash::check($value, $challenge['hash'])) {
+        if ($challenge === null) {
             return redirect()->route('permission-agreements.preview', $code)->with('code_requested', true)
                 ->withErrors(['verification_code' => __('Enter the latest code or request a new one.')]);
         }
 
-        $request->session()->forget($key.'.challenge');
         $request->session()->regenerate();
         $request->session()->put($key.'.verified', [
             'email' => $challenge['email'],
@@ -215,7 +212,7 @@ class PermissionAgreementController extends Controller
     public function confirmContact(Request $request, LandownerPermission $permission): RedirectResponse
     {
         $this->authorizeMember($request, $permission);
-        abort_if($permission->isInPerson(), 404);
+        abort_if($permission->isInPerson() || $permission->isOwnerStarted(), 404);
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'decision' => ['required', 'in:confirm,clear'],
@@ -246,6 +243,7 @@ class PermissionAgreementController extends Controller
     public function ownerDecision(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
+        abort_if($permission->isOwnerStarted(), 404);
 
         if ($permission->isInPerson()) {
             return $this->inPersonDecision($request, $permission);
@@ -310,7 +308,8 @@ class PermissionAgreementController extends Controller
 
         DB::transaction(function () use ($permission, $data): void {
             $locked = $this->lock($permission);
-            abort_unless($locked->effectiveStatus() === 'changes_requested' && $this->shareableProfile($locked)
+            $expected = $locked->isOwnerStarted() ? 'awaiting_detectorist' : 'changes_requested';
+            abort_unless($locked->effectiveStatus() === $expected && $this->shareableProfile($locked)
                 && $locked->agreement_version === (int) $data['version'], 409);
             $agreement = $locked->agreement;
             abort_if($agreement === null, 404);
@@ -324,6 +323,7 @@ class PermissionAgreementController extends Controller
             ]);
             $locked->response_link_expires_at = now()->addDays(30);
             $agreement['detectorist'] = $this->signature($data['signer_name']);
+            $agreement['landowner'] = null;
             $locked->agreement = $agreement;
             $locked->agreement_version++;
             $locked->status = 'pending';
@@ -365,7 +365,7 @@ class PermissionAgreementController extends Controller
         DB::transaction(function () use ($permission, $data): void {
             $locked = $this->lock($permission);
             $agreement = $locked->agreement;
-            abort_unless($locked->isInPerson() && $locked->effectiveStatus() === 'awaiting_detectorist'
+            abort_unless(($locked->isInPerson() || $locked->isOwnerStarted()) && $locked->effectiveStatus() === 'awaiting_detectorist'
                 && $this->shareableProfile($locked) && isset($agreement['landowner'])
                 && (int) $data['version'] === $locked->agreement_version, 409);
 
@@ -374,6 +374,10 @@ class PermissionAgreementController extends Controller
             $locked->status = 'approved';
             $locked->save();
         });
+
+        if ($permission->isOwnerStarted()) {
+            $this->notifyOwner($permission->refresh(), 'Your signed permission agreement is ready. Reopen the request to save a copy.');
+        }
 
         return redirect()->route('account.permissions.show', $permission);
     }
@@ -424,6 +428,175 @@ class PermissionAgreementController extends Controller
         }
 
         return redirect()->route('permission-agreements.preview', $permission->share_code);
+    }
+
+    public function reusableFlyer(Request $request, MemberProfile $profile): View
+    {
+        abort_unless($profile->user_id === $request->user()->id && $profile->acceptsLandownerOffers(), 404);
+        $shareUrl = route('member-profiles.show', $profile);
+
+        return view('pages.permissions.flyer', [
+            'profile' => $profile,
+            'shareUrl' => $shareUrl,
+            'qrCode' => Quar::size(220)->margin(4)->generate($shareUrl),
+            'reusable' => true,
+        ]);
+    }
+
+    public function offerForm(MemberProfile $profile): View
+    {
+        abort_unless($profile->acceptsLandownerOffers(), 404);
+
+        return view('pages.permissions.owner-offer-form', [
+            'profile' => $profile,
+            'reviews' => $profile->propertyReviewSummary(),
+            'standardTerms' => __(self::STANDARD_TERMS),
+        ]);
+    }
+
+    public function createOffer(Request $request, MemberProfile $profile): RedirectResponse
+    {
+        abort_unless($profile->acceptsLandownerOffers(), 404);
+
+        $data = $request->validate([
+            ...$this->termRules(),
+            'signer_name' => ['required', 'string', 'max:150'],
+            'intent' => ['accepted'],
+            'authority' => ['accepted'],
+        ]);
+
+        $permission = new LandownerPermission;
+        $permission->forceFill([
+            'member_profile_id' => $profile->id,
+            'share_code' => Str::random(24),
+            'access_token_hash' => hash('sha256', Str::random(64)),
+            'status' => 'awaiting_detectorist',
+            'property_label' => $data['property_label'],
+            'starts_on' => $data['starts_on'],
+            'ends_on' => $data['ends_on'],
+            'proposed_activity' => $data['proposed_activity'],
+            'requested_conditions' => $data['requested_conditions'] ?? null,
+            'responded_at' => now(),
+            'agreement' => [
+                'terms' => $this->terms($data, __(self::STANDARD_TERMS)),
+                'detectorist' => null,
+                'landowner' => $this->signature($data['signer_name']),
+                'landowner_locale' => app()->getLocale(),
+                'owner_started' => true,
+            ],
+        ])->save();
+
+        $this->notifyMember($permission, 'A landowner offered permission. Review the agreement and decide whether to sign.');
+
+        return redirect()->to(URL::signedRoute('owner-offers.show', $permission->share_code));
+    }
+
+    public function showOffer(Request $request, string $code): View
+    {
+        $permission = $this->ownerOfferByCode($code);
+
+        return view('pages.permissions.owner-offer-record', [
+            'permission' => $permission,
+            'returnUrl' => URL::signedRoute('owner-offers.show', $code),
+            'copyUrl' => URL::signedRoute('owner-offers.copy', $code),
+            'emailUrl' => URL::signedRoute('owner-offers.email', $code),
+            'verifyUrl' => URL::signedRoute('owner-offers.verify', $code),
+            'hasChallenge' => $request->session()->has($this->sessionKey($permission).'.offer_challenge'),
+            'canRespond' => $this->shareableProfile($permission),
+        ]);
+    }
+
+    public function respondToOffer(Request $request, string $code): RedirectResponse
+    {
+        $permission = $this->ownerOfferByCode($code);
+        $data = $request->validate([
+            'decision' => ['required', 'in:sign,decline,withdraw'],
+            'version' => ['required', 'integer'],
+            'signer_name' => ['required_if:decision,sign', 'nullable', 'string', 'max:150'],
+            'intent' => ['accepted_if:decision,sign'],
+            'authority' => ['accepted_if:decision,sign'],
+        ]);
+
+        DB::transaction(function () use ($permission, $data): void {
+            $locked = $this->lock($permission);
+            $agreement = $locked->agreement;
+            $status = $locked->effectiveStatus();
+            abort_unless($agreement !== null && (int) $data['version'] === $locked->agreement_version, 409);
+
+            if ($data['decision'] === 'withdraw') {
+                abort_unless($status === 'approved', 409);
+                $locked->withdrawn_at = now();
+            } elseif ($data['decision'] === 'decline') {
+                abort_unless(in_array($status, ['pending', 'awaiting_detectorist'], true), 409);
+                $locked->status = 'declined';
+                $locked->responded_at = now();
+            } else {
+                abort_unless($status === 'pending' && $agreement['detectorist'] !== null && $this->shareableProfile($locked), 409);
+                $agreement['landowner'] = $this->signature($data['signer_name']);
+                $agreement['landowner_locale'] = app()->getLocale();
+                $locked->agreement = $agreement;
+                $locked->status = 'approved';
+                $locked->responded_at = now();
+            }
+
+            $locked->save();
+        });
+
+        $this->notifyMember($permission->refresh(), 'The landowner responded to your permission request. Status: :status.');
+
+        return redirect()->to(URL::signedRoute('owner-offers.show', $code));
+    }
+
+    public function offerCopy(string $code): Response
+    {
+        return $this->download($this->ownerOfferByCode($code));
+    }
+
+    public function emailOfferCode(Request $request, string $code): RedirectResponse
+    {
+        $permission = $this->ownerOfferByCode($code);
+        $email = Str::lower($request->validate(['email' => ['required', 'email', 'max:255']])['email']);
+        $key = $this->sessionKey($permission).'.offer_challenge';
+        $request->session()->forget($key);
+        $this->sendEmailChallenge($request, $email, $key);
+
+        return redirect()->to(URL::signedRoute('owner-offers.show', $code))->with('code_requested', true)
+            ->with('status', __('If this email can access the request, IRDI will send a verification code.'));
+    }
+
+    public function verifyOfferEmail(Request $request, string $code): RedirectResponse
+    {
+        $permission = $this->ownerOfferByCode($code);
+        $key = $this->sessionKey($permission).'.offer_challenge';
+        $challenge = $this->verifiedChallenge($request, $key);
+        $redirect = redirect()->to(URL::signedRoute('owner-offers.show', $code));
+
+        if ($challenge === null) {
+            return $redirect->with('code_requested', true)
+                ->withErrors(['verification_code' => __('Enter the latest code or request a new one.')]);
+        }
+
+        DB::transaction(function () use ($permission, $challenge): void {
+            $locked = $this->lock($permission);
+            $agreement = $locked->agreement;
+            abort_if($agreement === null, 404);
+            $agreement['landowner_locale'] = app()->getLocale();
+            $locked->agreement = $agreement;
+            $locked->landowner_email = $challenge['email'];
+            $locked->save();
+        });
+
+        $this->notifyOwner($permission->refresh(), 'Here is your private link to review and download the permission agreement.');
+
+        return $redirect->with('status', __('Your email is verified.'));
+    }
+
+    private function ownerOfferByCode(string $code): LandownerPermission
+    {
+        $permission = $this->byCode($code);
+        abort_unless($permission->isOwnerStarted(), 404);
+
+        return $permission;
     }
 
     public function memberCopy(Request $request, LandownerPermission $permission): Response
@@ -505,7 +678,7 @@ class PermissionAgreementController extends Controller
     {
         $profile = $permission->memberProfile;
 
-        return $profile->directory_visible && ! $profile->personal_information_hidden && $profile->user->isInGoodStanding();
+        return $profile->acceptsLandownerOffers();
     }
 
     private function sessionKey(LandownerPermission $permission): string
@@ -549,9 +722,46 @@ class PermissionAgreementController extends Controller
     {
         if ($permission->landowner_email) {
             $locale = $permission->agreement['landowner_locale'] ?? null;
+            $link = $permission->isOwnerStarted()
+                ? URL::signedRoute('owner-offers.show', $permission->share_code)
+                : route('permission-agreements.preview', $permission->share_code);
+
             $this->mail($permission->landowner_email, __('IRDI permission request update', [], $locale),
-                __($message, [], $locale)."\n\n".route('permission-agreements.preview', $permission->share_code));
+                __($message, [], $locale)."\n\n".$link);
         }
+    }
+
+    private function sendEmailChallenge(Request $request, string $email, string $key): void
+    {
+        $rateKey = 'permission-signing-code:'.hash('sha256', $email);
+        if (! RateLimiter::attempt($rateKey, 5, static fn () => true, 900)) {
+            return;
+        }
+
+        $code = (string) random_int(100000, 999999);
+        if ($this->mail($email, __('IRDI email verification'),
+            __('Your IRDI permission request code is :code. It expires in 10 minutes.', ['code' => $code]))) {
+            $request->session()->put($key, [
+                'email' => $email,
+                'hash' => Hash::make($code),
+                'expires' => now()->addMinutes(10)->timestamp,
+            ]);
+        }
+    }
+
+    /** @return array{email: string, hash: string, expires: int}|null */
+    private function verifiedChallenge(Request $request, string $key): ?array
+    {
+        $value = $request->validate(['verification_code' => ['required', 'digits:6']])['verification_code'];
+        $challenge = $request->session()->get($key);
+
+        if (! $challenge || $challenge['expires'] < now()->timestamp || ! Hash::check($value, $challenge['hash'])) {
+            return null;
+        }
+
+        $request->session()->forget($key);
+
+        return $challenge;
     }
 
     private function mail(string $email, string $subject, string $message): bool
