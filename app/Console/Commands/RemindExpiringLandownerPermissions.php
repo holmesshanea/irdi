@@ -27,14 +27,17 @@ class RemindExpiringLandownerPermissions extends Command
                     if ($permission->effectiveStatus() !== 'approved') {
                         continue;
                     }
-                    $email = $permission->memberProfile->user?->email;
-                    if (! $email) {
+                    $member = $permission->memberProfile->user;
+                    if (! $member?->email) {
                         continue;
                     }
                     try {
-                        Mail::to($email)->send(new LandownerPermissionNotice(
-                            'IRDI: Landowner permission ending soon',
-                            'Your IRDI landowner permission record for '.$permission->property_label.' ends on '.Carbon::parse($permission->ends_on)->toDateString().'. Check your account for the full record. Do not detect after permission expires without renewed landowner consent.',
+                        Mail::to($member->email)->send(new LandownerPermissionNotice(
+                            __('IRDI: Landowner permission ending soon', [], $member->locale),
+                            __('Your IRDI landowner permission record for :property ends on :date. Check your account for the full record. Do not detect after permission expires without renewed landowner consent.', [
+                                'property' => $permission->property_label,
+                                'date' => Carbon::parse($permission->ends_on)->toDateString(),
+                            ], $member->locale),
                         ));
                         $permission->last_reminded_at = now();
                         $permission->save();

@@ -159,18 +159,25 @@ class PermissionAgreementController extends Controller
 
         $claimed = DB::transaction(function () use ($permission, $challenge): bool {
             $locked = $this->lock($permission);
-            if ($locked->landowner_email !== null || $locked->requested_contact_email !== null
-                || ! $locked->isAwaitingResponse() || ! $this->shareableProfile($locked)) {
+            $contactEmail = $locked->landowner_email ?? $locked->requested_contact_email;
+            $isNewContact = $contactEmail === null && $locked->isAwaitingResponse() && $this->shareableProfile($locked);
+            $agreement = $locked->agreement;
+            if ($agreement === null || (! $isNewContact && $contactEmail !== $challenge['email'])) {
                 return false;
             }
 
-            $locked->requested_contact_email = $challenge['email'];
+            if ($isNewContact) {
+                $locked->requested_contact_email = $challenge['email'];
+            }
+
+            $agreement['landowner_locale'] = app()->getLocale();
+            $locked->agreement = $agreement;
             $locked->save();
 
-            return true;
+            return $isNewContact;
         });
         if ($claimed) {
-            $this->notifyMember($permission, __('A recipient verified their email. Confirm that they are authorized before sharing the private agreement.'));
+            $this->notifyMember($permission, 'A recipient verified their email. Confirm that they are authorized before sharing the private agreement.');
         }
 
         return redirect()->route('permission-agreements.preview', $code);
@@ -192,12 +199,15 @@ class PermissionAgreementController extends Controller
             $locked->requested_contact_email = null;
             if ($data['decision'] === 'confirm') {
                 $locked->landowner_email = $data['email'];
+            } elseif ($agreement = $locked->agreement) {
+                unset($agreement['landowner_locale']);
+                $locked->agreement = $agreement;
             }
             $locked->save();
         });
 
         if ($data['decision'] === 'confirm') {
-            $this->notifyOwner($permission->refresh(), __('Your contact was confirmed. You can now review and respond to the request.'));
+            $this->notifyOwner($permission->refresh(), 'Your contact was confirmed. You can now review and respond to the request.');
         }
 
         return redirect()->route('account.permissions.show', $permission)->with('status', __('Landowner contact updated.'));
@@ -244,9 +254,9 @@ class PermissionAgreementController extends Controller
         });
 
         $permission->refresh();
-        $this->notifyMember($permission, __('The landowner responded to your permission request. Status: :status.', ['status' => $permission->statusLabel()]));
+        $this->notifyMember($permission, 'The landowner responded to your permission request. Status: :status.');
         if ($data['decision'] === 'sign') {
-            $this->notifyOwner($permission, __('Your signed permission agreement is ready. Reopen the request to save a copy.'));
+            $this->notifyOwner($permission, 'Your signed permission agreement is ready. Reopen the request to save a copy.');
         }
 
         return redirect()->route('permission-agreements.preview', $code)->with('status', __('Your response was recorded.'));
@@ -286,7 +296,7 @@ class PermissionAgreementController extends Controller
             $locked->save();
         });
 
-        $this->notifyOwner($permission, __('The detectorist signed revised terms. Review them and decide whether to sign.'));
+        $this->notifyOwner($permission, 'The detectorist signed revised terms. Review them and decide whether to sign.');
 
         return redirect()->route('account.permissions.show', $permission)->with('status', __('Revised agreement sent for review.'));
     }
@@ -398,15 +408,20 @@ class PermissionAgreementController extends Controller
 
     private function notifyMember(LandownerPermission $permission, string $message): void
     {
-        $this->mail($permission->memberProfile->user->email, __('IRDI permission request update'),
-            $message."\n\n".route('account.permissions.show', $permission));
+        $member = $permission->memberProfile->user;
+        $locale = $member->locale;
+        $body = __($message, ['status' => $permission->statusLabel($locale)], $locale);
+
+        $this->mail($member->email, __('IRDI permission request update', [], $locale),
+            $body."\n\n".route('account.permissions.show', $permission));
     }
 
     private function notifyOwner(LandownerPermission $permission, string $message): void
     {
         if ($permission->landowner_email) {
-            $this->mail($permission->landowner_email, __('IRDI permission request update'),
-                $message."\n\n".route('permission-agreements.preview', $permission->share_code));
+            $locale = $permission->agreement['landowner_locale'] ?? null;
+            $this->mail($permission->landowner_email, __('IRDI permission request update', [], $locale),
+                __($message, [], $locale)."\n\n".route('permission-agreements.preview', $permission->share_code));
         }
     }
 

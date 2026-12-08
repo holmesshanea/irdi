@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * @phpstan-type AgreementTerms array{property: string, areas: string, starts_on: string, ends_on: string, hours: ?string, activity: string, conditions: ?string, finds: string, standard_terms: string}
  * @phpstan-type AgreementSignature array{name: string, signed_at: string}
  *
- * @property array{terms: AgreementTerms, detectorist: AgreementSignature, landowner: AgreementSignature|null}|null $agreement
+ * @property array{terms: AgreementTerms, detectorist: AgreementSignature, landowner: AgreementSignature|null, landowner_locale?: string}|null $agreement
  */
 class LandownerPermission extends Model
 {
@@ -63,16 +63,18 @@ class LandownerPermission extends Model
         return $this->effectiveStatus() === 'pending';
     }
 
-    public function statusLabel(): string
+    public function statusLabel(?string $locale = null): string
     {
-        return match ($this->effectiveStatus()) {
-            'pending' => $this->requested_contact_email ? __('Confirm landowner contact') : __('Awaiting response'),
-            'changes_requested' => __('Changes requested'),
-            'approved' => __('Granted'),
-            'declined' => __('Declined'),
-            'expired' => __('Expired'),
-            'withdrawn' => __('Withdrawn'),
+        $label = match ($this->effectiveStatus()) {
+            'pending' => $this->requested_contact_email ? 'Confirm landowner contact' : 'Awaiting response',
+            'changes_requested' => 'Changes requested',
+            'approved' => 'Granted',
+            'declined' => 'Declined',
+            'expired' => 'Expired',
+            'withdrawn' => 'Withdrawn',
             default => ucfirst($this->status),
         };
+
+        return __($label, [], $locale);
     }
 }
