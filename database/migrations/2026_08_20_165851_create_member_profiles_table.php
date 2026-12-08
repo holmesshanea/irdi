@@ -26,6 +26,7 @@ return new class extends Migration
             $table->string('city')->nullable();
             $table->string('state_province')->nullable();
             $table->string('country')->nullable();
+            $table->string('country_code', 2)->nullable();
 
             $table->text('bio')->nullable();
 
@@ -34,6 +35,9 @@ return new class extends Migration
             $table->string('profile_image')->nullable();
 
             $table->boolean('directory_visible')->default(false);
+            $table->boolean('allow_member_messages')->default(false);
+            $table->boolean('personal_information_hidden')->default(false);
+            $table->string('encrypted_profile_image')->nullable();
 
             /*
             |--------------------------------------------------------------------------
@@ -44,6 +48,7 @@ return new class extends Migration
             $table->index('directory_visible');
             $table->index('profile_name');
             $table->index('country');
+            $table->index('country_code');
             $table->index('state_province');
             $table->index('city');
 

@@ -33,7 +33,6 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique(['type', 'value']);
             $table->index(['type', 'value']);
         });
     }

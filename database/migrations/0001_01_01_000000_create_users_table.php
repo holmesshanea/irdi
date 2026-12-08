@@ -16,6 +16,8 @@ return new class extends Migration
 
             $table->string('name');
             $table->string('email')->unique();
+            $table->string('registration_ip', 45)->nullable();
+            $table->string('last_login_ip', 45)->nullable();
             $table->timestamp('email_verified_at')->nullable();
 
             $table->string('password');
@@ -28,12 +30,23 @@ return new class extends Migration
             // IRDI membership
             $table->string('membership_status')->default('inactive');
             $table->boolean('is_admin')->default(false);
+            $table->boolean('is_super_admin')->default(false);
+            $table->boolean('is_moderator')->default(false);
+            $table->boolean('is_charter_member')->default(false);
             $table->date('member_since')->nullable();
             $table->timestamp('ethics_agreed_at')->nullable();
             $table->timestamp('best_practices_agreed_at')->nullable();
 
+            $table->boolean('email_member_message_notifications')->default(true);
+            $table->string('locale', 5)->default('en');
+            $table->timestamp('messaging_disabled_at')->nullable();
+            $table->timestamp('messaging_disabled_until')->nullable();
+
             $table->rememberToken();
             $table->timestamps();
+
+            $table->index('registration_ip');
+            $table->index('last_login_ip');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

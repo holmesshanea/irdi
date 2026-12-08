@@ -24,6 +24,8 @@ return new class extends Migration
             $table->text('body');
 
             $table->timestamp('read_at')->nullable();
+            $table->timestamp('sender_deleted_at')->nullable();
+            $table->timestamp('recipient_deleted_at')->nullable();
 
             $table->timestamps();
 

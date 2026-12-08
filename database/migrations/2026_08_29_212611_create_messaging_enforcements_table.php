@@ -16,6 +16,7 @@ return new class extends Migration
                 ->cascadeOnDelete();
 
             $table->foreignId('admin_id')
+                ->nullable()
                 ->constrained('users')
                 ->cascadeOnDelete();
 

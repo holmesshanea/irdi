@@ -14,6 +14,7 @@ return new class extends Migration
             $table->string('tier', 20);
             $table->boolean('is_public')->default(false);
             $table->string('kickstarter_backer_id')->nullable()->unique();
+            $table->timestamp('recognition_consented_at')->nullable();
             $table->timestamps();
             $table->index(['tier', 'is_public']);
         });

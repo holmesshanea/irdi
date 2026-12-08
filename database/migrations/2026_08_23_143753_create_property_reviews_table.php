@@ -21,18 +21,24 @@ return new class extends Migration
                 ->cascadeOnDelete();
 
             $table->string('reviewer_email');
+            $table->unsignedTinyInteger('overall_experience')->nullable();
 
             $table->unsignedTinyInteger('respect_for_property');
 
             $table->unsignedTinyInteger('communication_courtesy');
 
-            $table->unsignedTinyInteger('care_of_property');
+            $table->unsignedTinyInteger('care_of_property')->nullable();
+            $table->boolean('property_left_satisfactorily')->nullable();
 
             $table->boolean('would_allow_return');
 
             $table->text('comments')->nullable();
+            $table->boolean('private_concern')->nullable();
+            $table->text('private_concern_details')->nullable();
 
             $table->timestamp('hidden_at')->nullable();
+            $table->timestamp('admin_reviewed_at')->nullable();
+            $table->timestamp('approved_at')->nullable();
 
             $table->text('moderation_note')->nullable();
 
