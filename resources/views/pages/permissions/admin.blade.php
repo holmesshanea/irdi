@@ -6,6 +6,7 @@
 @foreach([
     'all' => __('All'),
     'pending' => __('Awaiting response'),
+    'awaiting_detectorist' => __('Awaiting detectorist signature'),
     'changes_requested' => __('Changes requested'),
     'approved' => __('Granted'),
     'declined' => __('Declined'),

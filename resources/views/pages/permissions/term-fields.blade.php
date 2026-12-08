@@ -5,10 +5,12 @@
 
 <fieldset class="space-y-4">
     <legend class="mb-2 text-lg font-semibold text-irdi-green">{{ __('Property and visit details') }}</legend>
-    <label class="block">
-        {{ __('Property location or description') }}
-        <input class="{{ $input }}" name="property_label" required maxlength="150" value="{{ old('property_label', $terms['property'] ?? '') }}">
-    </label>
+    @unless ($inPerson ?? false)
+        <label class="block">
+            {{ __('Property location or description') }}
+            <input class="{{ $input }}" name="property_label" required maxlength="150" value="{{ old('property_label', $terms['property'] ?? '') }}">
+        </label>
+    @endunless
     <label class="block">
         {{ __('Areas where you want to detect') }}
         <textarea class="{{ $input }}" name="areas" required maxlength="1500" rows="2" placeholder="{{ __('For example, the field west of the barn') }}">{{ old('areas', $terms['areas'] ?? '') }}</textarea>
@@ -44,12 +46,14 @@
 <div class="space-y-3 rounded-lg bg-zinc-50 p-4">
     <h2 class="font-semibold">{{ __('Agreement terms') }}</h2>
     <p class="text-sm">{{ $standardTerms }}</p>
-    <label class="block">
-        {{ __('Your full name') }}
-        <input class="{{ $input }}" name="signer_name" required maxlength="150" autocomplete="name" value="{{ old('signer_name', $signerName ?? '') }}">
-    </label>
-    <label class="flex items-start gap-3 py-2">
-        <input type="checkbox" class="mt-1 size-5 shrink-0" name="intent" value="1" required>
-        <span>{{ __('I agree to these terms and intend my typed name to be my electronic signature.') }}</span>
-    </label>
+    @unless ($inPerson ?? false)
+        <label class="block">
+            {{ __('Your full name') }}
+            <input class="{{ $input }}" name="signer_name" required maxlength="150" autocomplete="name" value="{{ old('signer_name', $signerName ?? '') }}">
+        </label>
+        <label class="flex items-start gap-3 py-2">
+            <input type="checkbox" class="mt-1 size-5 shrink-0" name="intent" value="1" required>
+            <span>{{ __('I agree to these terms and intend my typed name to be my electronic signature.') }}</span>
+        </label>
+    @endunless
 </div>

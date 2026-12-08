@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * @phpstan-type AgreementTerms array{property: string, areas: string, starts_on: string, ends_on: string, hours: ?string, activity: string, conditions: ?string, finds: string, standard_terms: string}
  * @phpstan-type AgreementSignature array{name: string, signed_at: string}
  *
- * @property array{terms: AgreementTerms, detectorist: AgreementSignature, landowner: AgreementSignature|null, landowner_locale?: string}|null $agreement
+ * @property array{terms: AgreementTerms, detectorist: AgreementSignature|null, landowner: AgreementSignature|null, landowner_locale?: string, in_person?: true}|null $agreement
  */
 class LandownerPermission extends Model
 {
@@ -51,11 +51,17 @@ class LandownerPermission extends Model
         }
         $unanswered = $this->share_code !== null && in_array($this->status, ['pending', 'changes_requested'], true);
         if (($this->status === 'approved' && $this->isRequestDateExpired())
-            || ($unanswered && ($this->isResponseLinkExpired() || $this->isRequestDateExpired()))) {
+            || ($unanswered && ($this->isResponseLinkExpired() || $this->isRequestDateExpired()))
+            || ($this->status === 'awaiting_detectorist' && $this->isRequestDateExpired())) {
             return 'expired';
         }
 
         return $this->status;
+    }
+
+    public function isInPerson(): bool
+    {
+        return $this->agreement['in_person'] ?? false;
     }
 
     public function isAwaitingResponse(): bool
@@ -67,6 +73,7 @@ class LandownerPermission extends Model
     {
         $label = match ($this->effectiveStatus()) {
             'pending' => $this->requested_contact_email ? 'Confirm landowner contact' : 'Awaiting response',
+            'awaiting_detectorist' => 'Awaiting detectorist signature',
             'changes_requested' => 'Changes requested',
             'approved' => 'Granted',
             'declined' => 'Declined',

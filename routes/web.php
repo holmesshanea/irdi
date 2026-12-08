@@ -357,6 +357,8 @@ Route::middleware(['auth', 'verified'])->prefix('account/permissions')->name('ac
     Route::get('/{permission}', [LandownerPermissionController::class, 'show'])->name('show');
     Route::get('/{permission}/flyer', [PermissionAgreementController::class, 'flyer'])->name('flyer');
     Route::get('/{permission}/copy', [PermissionAgreementController::class, 'memberCopy'])->name('copy');
+    Route::post('/{permission}/renew-qr', [PermissionAgreementController::class, 'renewInPersonCode'])->middleware('throttle:10,1,agreement-renew-qr:')->name('renew-qr');
+    Route::post('/{permission}/countersign', [PermissionAgreementController::class, 'countersign'])->name('countersign');
     Route::post('/{permission}/contact', [PermissionAgreementController::class, 'confirmContact'])->name('contact');
     Route::post('/{permission}/revise', [PermissionAgreementController::class, 'revise'])->name('revise');
 });

@@ -4,7 +4,10 @@
             <h1 class="text-3xl font-bold text-irdi-green">{{ __('Landowner permissions') }}</h1>
             <p>{{ __('Share a QR code at the door or print a flyer for the landowner to review later.') }}</p>
             @if (auth()->user()->isInGoodStanding())
-                <a class="inline-block rounded-lg bg-irdi-green px-5 py-3 font-semibold text-white" href="{{ route('account.permissions.new') }}">{{ __('Request permission') }}</a>
+                <div class="flex flex-wrap gap-3">
+                    <a class="inline-block rounded-lg bg-irdi-green px-5 py-3 font-semibold text-white" href="{{ route('account.permissions.new', ['in_person' => 1]) }}">{{ __('Start new permission') }}</a>
+                    <a class="inline-block rounded-lg border border-zinc-300 px-5 py-3 font-semibold text-irdi-green" href="{{ route('account.permissions.new') }}">{{ __('Create a leave-behind flyer') }}</a>
+                </div>
             @endif
         </header>
 

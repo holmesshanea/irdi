@@ -19,6 +19,8 @@ use tbQuar\Facades\Quar;
 /** @phpstan-import-type AgreementTerms from LandownerPermission */
 class PermissionAgreementController extends Controller
 {
+    public const IN_PERSON_QR_MINUTES = 15;
+
     public const STANDARD_TERMS = 'Permission is limited to the named detectorist, approved areas, dates, hours and activities. The detectorist agrees to restore disturbed ground, follow applicable laws and stop if permission is withdrawn. The landowner or authorized representative may withdraw permission at any time. IRDI records the agreement. Property access is granted by the landowner or authorized representative.';
 
     public function form(Request $request): View
@@ -26,6 +28,7 @@ class PermissionAgreementController extends Controller
         abort_unless($request->user()->isInGoodStanding(), 403);
 
         return view('pages.permissions.new', [
+            'inPerson' => $request->boolean('in_person'),
             'profiles' => MemberProfile::query()->whereBelongsTo($request->user())
                 ->where('directory_visible', true)->where('personal_information_hidden', false)->get(),
             'standardTerms' => __(self::STANDARD_TERMS),
@@ -34,13 +37,23 @@ class PermissionAgreementController extends Controller
 
     public function create(Request $request): RedirectResponse
     {
+        $inPerson = $request->boolean('in_person');
         $data = $request->validate([
             'member_profile_id' => ['required', 'integer'],
-            'landowner_email' => ['nullable', 'email', 'max:255'],
             ...$this->termRules(),
-            'signer_name' => ['required', 'string', 'max:150'],
-            'intent' => ['accepted'],
+            ...($inPerson ? [
+                'property_label' => ['prohibited'],
+                'landowner_email' => ['prohibited'],
+            ] : [
+                'landowner_email' => ['nullable', 'email', 'max:255'],
+                'signer_name' => ['required', 'string', 'max:150'],
+                'intent' => ['accepted'],
+            ]),
         ]);
+
+        if ($inPerson) {
+            $data['property_label'] = '';
+        }
         $profile = MemberProfile::query()->whereKey($data['member_profile_id'])
             ->whereBelongsTo($request->user())->where('directory_visible', true)
             ->where('personal_information_hidden', false)->firstOrFail();
@@ -51,17 +64,18 @@ class PermissionAgreementController extends Controller
             'member_profile_id' => $profile->id,
             'share_code' => Str::random(24),
             'access_token_hash' => hash('sha256', Str::random(64)),
-            'response_link_expires_at' => now()->addDays(30),
+            'response_link_expires_at' => $inPerson ? now()->addMinutes(self::IN_PERSON_QR_MINUTES) : now()->addDays(30),
             'landowner_email' => isset($data['landowner_email']) ? Str::lower($data['landowner_email']) : null,
-            'property_label' => $data['property_label'],
+            'property_label' => $inPerson ? __('In-person permission request') : $data['property_label'],
             'starts_on' => $data['starts_on'],
             'ends_on' => $data['ends_on'],
             'proposed_activity' => $data['proposed_activity'],
             'requested_conditions' => $data['requested_conditions'] ?? null,
             'agreement' => [
                 'terms' => $this->terms($data, __(self::STANDARD_TERMS)),
-                'detectorist' => $this->signature($data['signer_name']),
+                'detectorist' => $inPerson ? null : $this->signature($data['signer_name']),
                 'landowner' => null,
+                ...($inPerson ? ['in_person' => true] : []),
             ],
         ])->save();
 
@@ -72,18 +86,18 @@ class PermissionAgreementController extends Controller
     {
         $shareUrl = route('permission-agreements.preview', $permission->share_code);
 
-        return view('pages.permissions.agreement-record', [
+        return view($permission->isInPerson() ? 'pages.permissions.in-person-record' : 'pages.permissions.agreement-record', [
             'permission' => $permission,
             'canShare' => $this->shareableProfile($permission),
             'shareUrl' => $shareUrl,
-            'qrCode' => Quar::size(240)->generate($shareUrl),
+            'qrCode' => Quar::size(240)->margin(4)->generate($shareUrl),
         ]);
     }
 
     public function flyer(Request $request, LandownerPermission $permission): View
     {
         $this->authorizeMember($request, $permission);
-        abort_unless($permission->isAwaitingResponse() && $this->shareableProfile($permission), 404);
+        abort_unless(! $permission->isInPerson() && $permission->isAwaitingResponse() && $this->shareableProfile($permission), 404);
 
         $shareUrl = route('permission-agreements.preview', $permission->share_code);
 
@@ -99,6 +113,19 @@ class PermissionAgreementController extends Controller
         $permission = $this->byCode($code);
         $profile = $this->shareableProfile($permission) ? $permission->memberProfile : null;
 
+        if ($permission->isInPerson()) {
+            $canRespond = $profile !== null && $permission->isAwaitingResponse();
+            $hasResponded = $this->hasOwnerAccess($request, $permission);
+            abort_unless($canRespond || $hasResponded, 410);
+
+            return view('pages.permissions.in-person-preview', [
+                'permission' => $permission,
+                'profile' => $canRespond ? $profile : null,
+                'reviews' => $canRespond ? $profile->propertyReviewSummary() : null,
+                'canRespond' => $canRespond,
+            ]);
+        }
+
         return view('pages.permissions.agreement-preview', [
             'permission' => $permission,
             'profile' => $profile,
@@ -113,6 +140,7 @@ class PermissionAgreementController extends Controller
     public function sendCode(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
+        abort_if($permission->isInPerson(), 404);
         $email = Str::lower($request->validate(['email' => ['required', 'email', 'max:255']])['email']);
         $key = $this->sessionKey($permission);
         $request->session()->forget($key.'.challenge');
@@ -141,6 +169,7 @@ class PermissionAgreementController extends Controller
     public function verifyCode(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
+        abort_if($permission->isInPerson(), 404);
         $value = $request->validate(['verification_code' => ['required', 'digits:6']])['verification_code'];
         $key = $this->sessionKey($permission);
         $challenge = $request->session()->get($key.'.challenge');
@@ -186,6 +215,7 @@ class PermissionAgreementController extends Controller
     public function confirmContact(Request $request, LandownerPermission $permission): RedirectResponse
     {
         $this->authorizeMember($request, $permission);
+        abort_if($permission->isInPerson(), 404);
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'decision' => ['required', 'in:confirm,clear'],
@@ -216,6 +246,11 @@ class PermissionAgreementController extends Controller
     public function ownerDecision(Request $request, string $code): RedirectResponse
     {
         $permission = $this->byCode($code);
+
+        if ($permission->isInPerson()) {
+            return $this->inPersonDecision($request, $permission);
+        }
+
         $data = $request->validate([
             'decision' => ['required', 'in:sign,changes,decline,withdraw'],
             'version' => ['required', 'integer'],
@@ -265,6 +300,7 @@ class PermissionAgreementController extends Controller
     public function revise(Request $request, LandownerPermission $permission): RedirectResponse
     {
         $this->authorizeMember($request, $permission);
+        abort_if($permission->isInPerson(), 404);
         $data = $request->validate([
             ...$this->termRules(),
             'signer_name' => ['required', 'string', 'max:150'],
@@ -301,6 +337,95 @@ class PermissionAgreementController extends Controller
         return redirect()->route('account.permissions.show', $permission)->with('status', __('Revised agreement sent for review.'));
     }
 
+    public function renewInPersonCode(Request $request, LandownerPermission $permission): RedirectResponse
+    {
+        $this->authorizeMember($request, $permission);
+
+        DB::transaction(function () use ($permission): void {
+            $locked = $this->lock($permission);
+            abort_unless($locked->isInPerson() && $locked->status === 'pending' && $locked->isResponseLinkExpired()
+                && ! $locked->isRequestDateExpired() && $this->shareableProfile($locked), 409);
+            $locked->share_code = Str::random(24);
+            $locked->response_link_expires_at = now()->addMinutes(self::IN_PERSON_QR_MINUTES);
+            $locked->save();
+        });
+
+        return redirect()->route('account.permissions.show', $permission);
+    }
+
+    public function countersign(Request $request, LandownerPermission $permission): RedirectResponse
+    {
+        $this->authorizeMember($request, $permission);
+        $data = $request->validate([
+            'version' => ['required', 'integer'],
+            'signer_name' => ['required', 'string', 'max:150'],
+            'intent' => ['accepted'],
+        ]);
+
+        DB::transaction(function () use ($permission, $data): void {
+            $locked = $this->lock($permission);
+            $agreement = $locked->agreement;
+            abort_unless($locked->isInPerson() && $locked->effectiveStatus() === 'awaiting_detectorist'
+                && $this->shareableProfile($locked) && isset($agreement['landowner'])
+                && (int) $data['version'] === $locked->agreement_version, 409);
+
+            $agreement['detectorist'] = $this->signature($data['signer_name']);
+            $locked->agreement = $agreement;
+            $locked->status = 'approved';
+            $locked->save();
+        });
+
+        return redirect()->route('account.permissions.show', $permission);
+    }
+
+    private function inPersonDecision(Request $request, LandownerPermission $permission): RedirectResponse
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'in:sign,decline,withdraw'],
+            'property_label' => ['required_if:decision,sign', 'nullable', 'string', 'max:150'],
+            'signer_name' => ['required_if:decision,sign', 'nullable', 'string', 'max:150'],
+            'intent' => ['accepted_if:decision,sign'],
+            'authority' => ['accepted_if:decision,sign'],
+        ]);
+
+        DB::transaction(function () use ($request, $permission, $data): void {
+            $locked = $this->lock($permission);
+            abort_unless(hash_equals($permission->share_code, $locked->share_code), 410);
+
+            if ($data['decision'] === 'withdraw') {
+                abort_unless($this->hasOwnerAccess($request, $locked), 403);
+                abort_unless($locked->status === 'approved' && $locked->withdrawn_at === null, 409);
+                $locked->withdrawn_at = now();
+            } else {
+                abort_if($locked->isResponseLinkExpired() || $locked->isRequestDateExpired(), 410);
+                $agreement = $locked->agreement;
+                abort_unless($locked->isAwaitingResponse() && $this->shareableProfile($locked) && $agreement !== null, 409);
+                $locked->status = 'declined';
+
+                if ($data['decision'] === 'sign') {
+                    $locked->property_label = $data['property_label'];
+                    $agreement['terms']['property'] = $data['property_label'];
+                    $agreement['landowner'] = $this->signature($data['signer_name']);
+                    $locked->agreement = $agreement;
+                    $locked->status = 'awaiting_detectorist';
+                }
+
+                $locked->responded_at = now();
+            }
+
+            $locked->save();
+        });
+
+        if ($data['decision'] !== 'withdraw') {
+            $request->session()->regenerate();
+            $request->session()->put($this->sessionKey($permission).'.in_person_until', now()->addHours(2)->timestamp);
+        } else {
+            $this->notifyMember($permission->refresh(), 'The landowner responded to your permission request. Status: :status.');
+        }
+
+        return redirect()->route('permission-agreements.preview', $permission->share_code);
+    }
+
     public function memberCopy(Request $request, LandownerPermission $permission): Response
     {
         $this->authorizeMember($request, $permission);
@@ -318,7 +443,7 @@ class PermissionAgreementController extends Controller
 
     private function download(LandownerPermission $permission): Response
     {
-        abort_unless(($permission->agreement['landowner'] ?? null) !== null, 404);
+        abort_unless(isset($permission->agreement['landowner'], $permission->agreement['detectorist']), 404);
 
         return response()->view('pages.permissions.agreement-copy', ['permission' => $permission])
             ->header('Content-Disposition', 'attachment; filename="IRDI-permission-'.$permission->id.'.html"');
@@ -397,6 +522,10 @@ class PermissionAgreementController extends Controller
 
     private function hasOwnerAccess(Request $request, LandownerPermission $permission): bool
     {
+        if ($permission->isInPerson()) {
+            return $request->session()->get($this->sessionKey($permission).'.in_person_until', 0) > now()->timestamp;
+        }
+
         return $permission->landowner_email !== null && $permission->landowner_email === $this->verifiedEmail($request, $permission);
     }
 
