@@ -30,11 +30,13 @@
                     @if (session('status') === 'verification-link-sent')
                         <p role="status" class="text-green-800">{{ __('A new verification link has been sent to your email address.') }}</p>
                     @endif
-                    <form method="POST" action="{{ route('verification.send') }}">
-                        @csrf
-                        <flux:button type="submit" variant="primary">{{ __('Resend Verification Email') }}</flux:button>
-                    </form>
-                    <flux:button :href="route('onboarding.show')" variant="outline">{{ __('I verified my email') }}</flux:button>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <flux:button :href="route('onboarding.show')" variant="primary">{{ __('Next') }}</flux:button>
+                        <form method="POST" action="{{ route('verification.send') }}">
+                            @csrf
+                            <flux:button type="submit" variant="outline">{{ __('Resend Verification Email') }}</flux:button>
+                        </form>
+                    </div>
                 @endif
                 @break
 

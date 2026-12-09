@@ -57,7 +57,7 @@
             wire:loading.attr="disabled"
             wire:target="saveProfile"
         >
-            {{ $onboarding ? __('Create profile and continue') : __('Create Profile') }}
+            {{ $onboarding ? __('Next') : __('Create Profile') }}
         </flux:button>
     </div>
 
