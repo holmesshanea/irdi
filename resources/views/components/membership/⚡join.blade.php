@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Cache;
+use App\Support\ActivateMembership;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Flux\Flux;
@@ -73,43 +73,7 @@ class extends Component
             return;
         }
 
-        Cache::lock('irdi-charter-member-assignment', 10)->block(
-            5,
-            function () use ($user): void {
-                $user->refresh();
-
-                if ($user->membership_status === 'active') {
-                    return;
-                }
-
-                if (in_array($user->membership_status, ['suspended', 'banned'], true)) {
-                    return;
-                }
-
-                $charterMembersAwarded = \App\Models\User::query()
-                    ->where('is_charter_member', true)
-                    ->count();
-
-                if (
-                    ! $user->is_charter_member
-                    && $charterMembersAwarded < 1000
-                ) {
-                    $user->is_charter_member = true;
-                }
-
-                $user->membership_status = 'active';
-
-                if ($user->member_since === null) {
-                    $user->member_since = today();
-                }
-
-                $user->save();
-            }
-        );
-
-        $user->refresh();
-
-        if ($user->membership_status !== 'active') {
+        if (! app(ActivateMembership::class)->execute($user)) {
             session()->flash(
                 'status',
                 __('Your membership could not be activated.')
@@ -120,6 +84,8 @@ class extends Component
             return;
         }
 
+        $user->refresh();
+
         session()->flash(
             'membership_activated_successfully',
             $user->is_charter_member
@@ -127,7 +93,7 @@ class extends Component
                 : 'member'
         );
 
-        $this->redirectRoute('account');
+        $this->redirect($user->memberProfile ? route('account') : route('account').'#member-profile');
     }
 };
 ?>
@@ -361,7 +327,7 @@ class extends Component
                 </flux:card>
 
                 {{-- Complete Membership --}}
-                <flux:card class="mt-6 p-6">
+                <flux:card id="complete-membership" class="mt-6 scroll-mt-8 p-6">
 
                     <h2 class="text-xl font-semibold text-irdi-green">
                         {{ __('Complete Your Membership') }}

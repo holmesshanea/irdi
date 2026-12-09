@@ -1,6 +1,7 @@
 <?php
 
 use Flux\Flux;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component
@@ -21,6 +22,17 @@ new class extends Component
         }
     }
 
+    #[Computed]
+    public function canCompleteMembership(): bool
+    {
+        $user = auth()->user();
+
+        return $user->hasVerifiedEmail()
+            && ! in_array($user->membership_status, ['active', 'suspended', 'banned'], true)
+            && $user->ethics_agreed_at !== null
+            && $user->best_practices_agreed_at !== null;
+    }
+
     public function updatedAgreed(bool $value): void
     {
         $user = auth()->user();
@@ -35,19 +47,23 @@ new class extends Component
             'best_practices_agreed_at' => $value ? now() : null,
         ]);
 
-        if ($value) {
-            Flux::toast(
-                text: __('You have agreed to follow the IRDI Best Practices. You have now completed both membership requirements and are ready to activate your IRDI membership.'),
-                heading: __('Best Practices complete!'),
-                duration: 10000,
-                variant: 'success',
-                action: [
-                    'label' => __('Complete Membership'),
-                    'href' => route('membership.join'),
-                    'navigate' => true,
-                ],
-            );
+        if (! $value) {
+            return;
         }
+
+        $canComplete = $this->canCompleteMembership;
+
+        Flux::toast(
+            text: $canComplete
+                ? __('You have agreed to follow the IRDI Best Practices. You have now completed both membership requirements and are ready to activate your IRDI membership.')
+                : __('Your agreement has been saved.'),
+            heading: __('Best Practices complete!'),
+            duration: 10000,
+            variant: 'success',
+            action: $canComplete
+                ? ['label' => __('Complete Membership'), 'href' => route('membership.join').'#complete-membership', 'navigate' => false]
+                : null,
+        );
     }
 };
 ?>
@@ -65,5 +81,19 @@ new class extends Component
             {{ __('Your agreement has been saved.') }}
         </p>
     @endif
+
+    @teleport('#best-practices-actions')
+        <div class="contents">
+            @if ($this->canCompleteMembership)
+                <flux:button
+                    href="{{ route('membership.join') }}#complete-membership"
+                    variant="primary"
+                    icon="check-badge"
+                >
+                    {{ __('Complete Membership') }}
+                </flux:button>
+            @endif
+        </div>
+    @endteleport
 
 </div>

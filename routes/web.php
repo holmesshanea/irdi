@@ -5,6 +5,7 @@ use App\Http\Controllers\FoundingSupporterAdminController;
 use App\Http\Controllers\LandownerIntroductionController;
 use App\Http\Controllers\LandownerPermissionController;
 use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\PermissionAgreementController;
 use App\Http\Controllers\PrivateProfileImageController;
 use App\Http\Controllers\PropertyReviewInvitationController;
@@ -163,6 +164,11 @@ Route::get('/sitemap.xml', function () {
 | Authenticated Member Pages
 |--------------------------------------------------------------------------
 */
+
+Route::middleware('auth')->prefix('membership/setup')->name('onboarding.')->group(function (): void {
+    Route::get('/{step?}', [OnboardingController::class, 'show'])->name('show');
+    Route::post('/{step}', [OnboardingController::class, 'advance'])->name('advance');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
 

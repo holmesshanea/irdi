@@ -63,6 +63,14 @@
         </div>
     </section>
 
+    @if (auth()->user()->onboarding_in_progress && ! in_array(auth()->user()->membership_status, ['suspended', 'banned'], true))
+        <div class="mx-auto mt-6 max-w-3xl px-6 lg:px-8">
+            <flux:button :href="route('onboarding.show')" variant="primary">
+                {{ __('Continue setup') }}
+            </flux:button>
+        </div>
+    @endif
+
     <section class="bg-white">
         <div class="mx-auto max-w-7xl px-6 py-12 lg:px-8">
 
@@ -451,7 +459,7 @@
                 @endif
 
                 {{-- Member Profile --}}
-                <section class="mt-10">
+                <section id="member-profile" class="mt-10 scroll-mt-8">
 
                     <div class="mb-6">
                         <h2 class="text-2xl font-bold tracking-tight text-irdi-green">

@@ -67,8 +67,9 @@ class CreateNewUser implements CreatesNewUsers
             ]);
         }
 
-        return User::create([
+        return User::forceCreate([
             'name' => $input['name'],
+            'onboarding_in_progress' => true,
             'email' => $normalizedEmail,
             'registration_ip' => $registrationIp,
             'password' => Hash::make($input['password']),

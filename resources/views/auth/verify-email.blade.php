@@ -39,6 +39,12 @@
                         </flux:button>
                     </form>
 
+                    @if (auth()->user()->onboarding_in_progress && ! in_array(auth()->user()->membership_status, ['suspended', 'banned'], true))
+                        <flux:button :href="route('onboarding.show')" variant="outline" class="mt-4 w-full">
+                            {{ __('Continue setup') }}
+                        </flux:button>
+                    @endif
+
                     <form
                         method="POST"
                         action="{{ route('logout') }}"

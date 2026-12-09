@@ -14,7 +14,7 @@ class EmailVerificationResponse implements VerifyEmailResponse
                 'message' => __('Your email address has been verified successfully.'),
             ])
             : redirect()
-                ->route('membership.join')
+                ->route($request->user()->onboarding_in_progress ? 'onboarding.show' : 'membership.join')
                 ->with('email_verified_successfully', true);
     }
 }

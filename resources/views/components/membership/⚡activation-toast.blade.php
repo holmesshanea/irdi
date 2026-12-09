@@ -36,7 +36,7 @@ new class extends Component
         }
 
         Flux::toast(
-            text: __('Your IRDI membership is now active. Your next step is to create your public IRDI member profile.'),
+            text: __('Congratulations on becoming an IRDI member! Your final step is to create your member profile.'),
             heading: $membershipType === 'charter'
                 ? __('Welcome, Charter Member!')
                 : __('Welcome to IRDI!'),

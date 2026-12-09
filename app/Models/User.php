@@ -64,6 +64,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
             'ethics_agreed_at' => 'datetime',
             'best_practices_agreed_at' => 'datetime',
             'password' => 'hashed',
+            'onboarding_in_progress' => 'boolean',
             'is_admin' => 'boolean',
             'is_super_admin' => 'boolean',
             'is_moderator' => 'boolean',
